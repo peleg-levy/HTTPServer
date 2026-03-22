@@ -47,43 +47,19 @@ class HttpRequestHandler:
         # Handle the request based on the method
         response = None
 
-        try:
-            for request_handler in self.request_handlers:
-                if request.method == request_handler.method_name:
-                    # Check if the path is file or dir, and call the corresponding method
-                    if os.path.isfile(request.path):
-                        response = request_handler.handle_file(request.path)
-                    elif os.path.isdir(request.path):
-                        response = request_handler.handle_dir(request.path)
-                    else:
-                        raise NotFound404(f"Resource not found: {request.path}")
+        for request_handler in self.request_handlers:
+            if request.method == request_handler.method_name:
+                # Check if the path is file or dir, and call the corresponding method
+                if os.path.isfile(request.path):
+                    response = request_handler.handle_file(request.path)
+                elif os.path.isdir(request.path):
+                    response = request_handler.handle_dir(request.path)
+                else:
+                    raise NotFound404(f"Resource not found: {request.path}")
 
-            if response is None:
-                raise BadRequest400(f"Invalid method: {request.method}")
+        if response is None:
+            raise BadRequest400(f"Invalid method: {request.method}")
 
-            return self.format_response(response, request)
-
-        except HttpException as http_exception:
-            return self.format_error(http_exception, request)
-
-    def format_response(self, response, request: HttpRequest) -> bytes:
-        """
-        Format the success response of the server
-        :param response: The response body
-        :param request: The http request of the client
-        :return: The formatted response
-        """
-
-        return request.version.encode() + " 200 OK\r\n\r\n".encode() + response
-
-    def format_error(self, error: HttpException, request: HttpRequest) -> bytes:
-        """
-       Format the error response of the server
-       :param response: The response body
-       :param request: The http request of the client
-       :return: The formatted response
-       """
-
-        return (request.version + " " + error.code + "\r\n\r\n" + str(error)).encode()
+        return response
 
 

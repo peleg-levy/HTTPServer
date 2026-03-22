@@ -1,7 +1,9 @@
 # --------------------------------------- Imports ----------------------------------------
+import socket
 
 from httpserver import HttpRequestHandler
-from httpserver.utils import CLIENT_ADDRESS_FIELD, DATA_FIELD, REQUEST_FIELD, ParsedRequest, HttpRequest, NEWLINE
+from httpserver.utils import CLIENT_ADDRESS_FIELD, DATA_FIELD, REQUEST_FIELD, ParsedRequest, HttpRequest, NEWLINE, \
+    CONTENT_LENGTH_FIELD
 from httpserver.exceptions import BadRequest400
 from urllib.parse import unquote
 import os
@@ -16,11 +18,11 @@ class HttpParser:
     HEADERS_DATA_SEPERATOR = 2 * NEWLINE
     HEADER_SEPERATOR = ":"
     SPACE = " "
-    REQUEST_WITH_DATE_LENGTH = 2
+    REQUEST_WITH_DATA_LENGTH = 2
     HTTP_REQUEST_PARAMETERS_NUM = 3
 
     @staticmethod
-    def parse_request(request: str, client_addr: str) -> ParsedRequest:
+    def parse_request(request: str, client_addr: str, client_socket: socket.socket) -> ParsedRequest:
         """
         Parse the HTTP request headers and data
         :return: The parsed request
@@ -30,10 +32,6 @@ class HttpParser:
 
         # Check if there is data in the request
         splitted_request = request.split(HttpParser.HEADERS_DATA_SEPERATOR)
-        if len(splitted_request) != HttpParser.REQUEST_WITH_DATE_LENGTH:
-            parsed_request[DATA_FIELD] = ""
-        else:
-            parsed_request[DATA_FIELD] = splitted_request[1]
         request_headers = splitted_request[0]
 
         # The first header is the request
@@ -48,6 +46,27 @@ class HttpParser:
 
             name, value = header.split(HttpParser.HEADER_SEPERATOR, 1)
             parsed_request[name] = value
+
+        # Parse the data of the request
+        parsed_request[DATA_FIELD] = splitted_request[1]
+
+        if  parsed_request[DATA_FIELD] != "":
+            content_length = parsed_request.get(CONTENT_LENGTH_FIELD)
+
+            # If there is data, there has to be content length
+            if content_length is None:
+                raise BadRequest400("A request with data has to contain a Content-Length field")
+
+            try:
+                content_length = int(content_length)
+            except ValueError:
+                raise BadRequest400("Content-Length field is not an integer")
+
+            # Get the rest of the data
+            current_data = splitted_request[1]
+            rest_of_data = client_socket.recv(content_length - len(current_data)).decode()
+
+            parsed_request[DATA_FIELD] = current_data + rest_of_data
 
         return parsed_request
 

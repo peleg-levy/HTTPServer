@@ -7,6 +7,8 @@ from dataclasses import dataclass
 CLIENT_ADDRESS_FIELD = "Client-Addr"
 DATA_FIELD = "Data"
 REQUEST_FIELD = "Request"
+CONTENT_LENGTH_FIELD = "Content-Length"
+
 NEWLINE = "\r\n"
 
 # ------------------------------------------ Types -------------------------------------------
